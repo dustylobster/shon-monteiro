@@ -128,6 +128,72 @@
     });
   }
 
+  // ---------- Case studies ----------
+  // Only entries with publish: true are shown. Video steps loop silently while on screen; a click opens the player.
+  const cases = (P.cases || []).filter((c) => c.publish);
+  const caseVideos = [];
+  const stepMedia = (m, c, s) => {
+    const label = m.label ? `<figcaption class="step-label">${esc(m.label)}</figcaption>` : "";
+    const box = `aspect-ratio:${esc(m.aspect || "16/9")}`;
+    if (m.type === "video") {
+      const i = caseVideos.push({ file: m.src, poster: m.poster, title: c.title, client: s.title, description: s.text }) - 1;
+      return `<figure class="step-fig"><button class="step-media" type="button" data-cv="${i}" style="${box}" aria-label="Play ${esc(m.label || s.title)} with sound">
+          ${m.poster ? `<img src="${esc(m.poster)}" alt="" loading="lazy" decoding="async">` : ""}
+          <video muted loop playsinline preload="none" data-src="${esc(m.src)}"></video>
+          <span class="card-play">${PLAY_ICON}</span>
+        </button>${label}</figure>`;
+    }
+    return `<figure class="step-fig"><div class="step-media" style="${box}"><img src="${esc(m.src)}" alt="${esc(m.label || s.title)}" loading="lazy" decoding="async"></div>${label}</figure>`;
+  };
+  if (cases.length) {
+    $(".case-list").innerHTML = cases
+      .map((c) => `
+      <article class="case" id="case-${esc(c.id)}">
+        <header class="case-head reveal">
+          <p class="case-kicker">${esc(c.kicker || "Case study")}</p>
+          <h3 class="case-title">${esc(c.title)}</h3>
+          ${c.summary ? `<p class="case-summary">${esc(c.summary)}</p>` : ""}
+          <dl class="case-meta">${(c.meta || []).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
+        </header>
+        <ol class="steps">${(c.steps || [])
+          .map((s, si) => `
+          <li class="step reveal">
+            <div class="step-copy">
+              <span class="step-num">${String(si + 1).padStart(2, "0")}</span>
+              <h4 class="step-title">${esc(s.title)}</h4>
+              <p class="step-text">${esc(s.text || "")}</p>
+            </div>
+            ${s.code ? `<pre class="step-code"><code>${esc(s.code)}</code></pre>` : ""}
+            ${s.media && s.media.length ? `<div class="step-media-row">${s.media.map((m) => stepMedia(m, c, s)).join("")}</div>` : ""}
+          </li>`)
+          .join("")}
+        </ol>
+      </article>`)
+      .join("");
+
+    const stepVideos = $$(".step-media video");
+    stepVideos.forEach((v) => v.addEventListener("playing", () => v.parentElement.classList.add("is-playing")));
+    if (!reduceMotion) {
+      const vio = new IntersectionObserver((entries) => entries.forEach((e) => {
+        const v = e.target;
+        if (e.isIntersecting) {
+          if (!v.src) v.src = v.dataset.src;
+          v.play().catch(() => {});
+        } else {
+          v.pause();
+        }
+      }), { threshold: 0.25 });
+      stepVideos.forEach((v) => vio.observe(v));
+    }
+    $(".case-list").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-cv]");
+      if (b) open([caseVideos[+b.dataset.cv]], 0);
+    });
+  } else {
+    $(".cases").remove();
+    $(".nav-cases")?.remove();
+  }
+
   // ---------- About ----------
   $(".statement").innerHTML = P.about
     .split(/\s+/)
